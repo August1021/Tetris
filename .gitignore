@@ -1,0 +1,30 @@
+# Python / test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Virtual environments
+.venv/
+venv/
+env/
+*.egg-info/
+
+# OS / editor noise
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+*.swp
+*.tmp
+
+# Logs (keep the directory placeholder only)
+*.log
+logs/*
+!logs/.gitkeep
+
+# Checkpoints: only the five released champion models (+ sha256 sidecars)
+checkpoints/*
+!checkpoints/ACCEPT_*.npz
+!checkpoints/ACCEPT_*.sha256

@@ -1,0 +1,4 @@
+# Optional Apple Silicon GPU inference backend.
+mlx==0.32.2
+numpy
+h5py

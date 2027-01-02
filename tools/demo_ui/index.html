@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BattleTetris-MLX — Live Model Showcase</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-0: #07090f;
+      --bg-1: #0e121d;
+      --glass: rgba(18, 24, 38, 0.72);
+      --glass-strong: rgba(24, 32, 50, 0.88);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-hi: rgba(255, 255, 255, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --p1: #38bdf8;
+      --p1-glow: rgba(56, 189, 248, 0.25);
+      --p2: #f472b6;
+      --p2-glow: rgba(244, 114, 182, 0.25);
+      --accent: #818cf8;
+      --danger: #f43f5e;
+      --ok: #34d399;
+      --warn: #fbbf24;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(56, 189, 248, 0.12), transparent 60%),
+        radial-gradient(900px 500px at 85% -10%, rgba(244, 114, 182, 0.10), transparent 60%),
+        radial-gradient(1000px 600px at 50% 110%, rgba(129, 140, 248, 0.08), transparent 60%),
+        var(--bg-0);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Top Control Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 28px;
+      background: rgba(9, 12, 20, 0.82);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.04em;
+    }
+    .brand-dot {
+      width: 10px; height: 10px; border-radius: 3px;
+      background: linear-gradient(135deg, var(--p1), var(--p2));
+      box-shadow: 0 0 12px var(--p1);
+    }
+    .brand span.sub {
+      font-weight: 500; font-size: 12px; color: var(--muted);
+      padding: 2px 8px; border-radius: 999px;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+    }
+    .segmented button {
+      background: transparent; border: none; color: var(--muted);
+      padding: 6px 14px; border-radius: 7px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all .18s ease;
+    }
+    .segmented button.active {
+      background: linear-gradient(135deg, rgba(56,189,248,0.22), rgba(129,140,248,0.22));
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px rgba(129,140,248,0.45);
+    }
+
+    .controls {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 14px; border-radius: 9px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: all .15s ease;
+    }
+    .btn:hover { background: rgba(255,255,255,0.11); border-color: var(--border-hi); }
+    .btn.primary {
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      border-color: rgba(129,140,248,0.6);
+      box-shadow: 0 4px 18px rgba(79,70,229,0.35);
+    }
+    .btn.primary:hover { filter: brightness(1.12); }
+    .btn.playing {
+      background: linear-gradient(135deg, #d97706, #ea580c);
+      border-color: rgba(251,191,36,0.5);
+    }
+
+    .pill-input {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+      border-radius: 9px; padding: 4px 10px; font-size: 12px; color: var(--muted);
+    }
+    .pill-input input[type="number"] {
+      width: 84px; background: transparent; border: none; color: var(--text);
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; outline: none;
+    }
+    .pill-input input[type="range"] { width: 82px; accent-color: var(--p1); }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Main Arena Layout */
+    .arena-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 22px 24px 28px;
+      gap: 18px;
+    }
+
+    /* Advantage & Series Bar (PK Mode) */
+    .pk-header {
+      width: 100%; max-width: 1120px;
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 18px;
+      background: var(--glass); border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      border-radius: 14px; padding: 12px 20px;
+    }
+    body.mode-solo .pk-header { display: none; }
+    .series-score {
+      display: flex; align-items: center; gap: 14px;
+      font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 800;
+    }
+    .series-score .s-p1 { color: var(--p1); }
+    .series-score .s-p2 { color: var(--p2); }
+    .series-score .s-sep { color: var(--dim); font-size: 14px; }
+    .adv-bar-wrap { display: flex; flex-direction: column; gap: 5px; }
+    .adv-labels {
+      display: flex; justify-content: space-between; font-size: 11px; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    .adv-track {
+      height: 8px; border-radius: 999px; background: rgba(244,114,182,0.35);
+      overflow: hidden; position: relative;
+    }
+    .adv-fill {
+      height: 100%; width: 50%; border-radius: 999px;
+      background: linear-gradient(90deg, var(--p1), #60a5fa);
+      transition: width 0.25s ease;
+    }
+
+    /* Boards Stage */
+    .stage {
+      width: 100%; max-width: 1180px;
+      display: flex; align-items: flex-start; justify-content: center; gap: 28px;
+      flex-wrap: wrap;
+    }
+
+    .player-card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex; flex-direction: column; gap: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      transition: border-color .25s ease, box-shadow .25s ease;
+      position: relative;
+    }
+    .player-card.p1 { border-top: 2px solid rgba(56, 189, 248, 0.65); }
+    .player-card.p2 { border-top: 2px solid rgba(244, 114, 182, 0.65); }
+    .player-card.winner {
+      border-color: rgba(52, 211, 153, 0.8);
+      box-shadow: 0 0 40px rgba(52, 211, 153, 0.18);
+    }
+    body.mode-solo .player-card.p2 { display: none; }
+
+    .card-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .tag {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 3px 8px; border-radius: 6px;
+    }
+    .p1 .tag { background: rgba(56,189,248,0.16); color: var(--p1); }
+    .p2 .tag { background: rgba(244,114,182,0.16); color: var(--p2); }
+    .model-select {
+      flex: 1; max-width: 310px;
+      background: rgba(9, 12, 20, 0.85); color: var(--text);
+      border: 1px solid var(--border-hi); border-radius: 8px;
+      padding: 6px 10px; font-size: 13px; font-weight: 600; outline: none;
+      cursor: pointer;
+    }
+    .arch-badge {
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted);
+      background: rgba(255,255,255,0.05); padding: 3px 8px; border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    /* Board + Side Panels */
+    .board-row {
+      display: flex; align-items: stretch; gap: 12px;
+    }
+    .side-col {
+      width: 78px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .mini-box {
+      background: rgba(7, 9, 15, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 6px;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .mini-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: var(--dim);
+      text-transform: uppercase;
+    }
+
+    /* Garbage Meter */
+    .garbage-wrap {
+      width: 12px; border-radius: 6px;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+      display: flex; flex-direction: column; justify-content: flex-end;
+      overflow: hidden; position: relative;
+    }
+    .garbage-fill {
+      width: 100%; height: 0%;
+      background: linear-gradient(180deg, #fb7185, #e11d48);
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.65);
+      transition: height 0.18s ease;
+    }
+
+    .board-shell {
+      position: relative;
+      border-radius: 12px;
+      padding: 6px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      border: 1px solid var(--border-hi);
+      box-shadow: inset 0 0 24px rgba(0,0,0,0.75);
+    }
+    canvas.board-canvas {
+      display: block;
+      width: 260px; height: 520px;
+      border-radius: 7px;
+      background: #06080e;
+    }
+
+    /* Floating Callout & KO Overlay */
+    .callout {
+      position: absolute; left: 50%; top: 38%;
+      transform: translate(-50%, -50%) scale(0.9);
+      font-weight: 800; font-size: 18px; letter-spacing: 0.04em;
+      color: #fef08a; text-shadow: 0 2px 14px rgba(250, 204, 21, 0.7);
+      pointer-events: none; opacity: 0;
+      transition: opacity 0.18s ease, transform 0.25s ease;
+      white-space: nowrap;
+    }
+    .callout.show { opacity: 1; transform: translate(-50%, -70%) scale(1.05); }
+
+    .ko-overlay {
+      position: absolute; inset: 6px; border-radius: 7px;
+      background: rgba(7, 9, 15, 0.72); backdrop-filter: blur(4px);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      gap: 6px; font-weight: 800; font-size: 26px; letter-spacing: 0.08em;
+    }
+    .ko-overlay.show { display: flex; }
+    .ko-overlay.win { color: var(--ok); text-shadow: 0 0 24px rgba(52,211,153,0.6); }
+    .ko-overlay.lose { color: var(--danger); text-shadow: 0 0 24px rgba(244,63,94,0.6); }
+    .ko-overlay span.sub { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.04em; }
+
+    /* Telemetry Grid */
+    .metrics {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    }
+    .metric {
+      background: rgba(7, 9, 15, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 10px;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .metric .k { font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.07em; }
+    .metric .v { font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 700; color: var(--text); }
+    .metric .v.atk { color: var(--warn); }
+
+    .footer-hint {
+      font-size: 12px; color: var(--dim);
+      display: flex; gap: 16px; align-items: center;
+    }
+    .kbd {
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted);
+      background: rgba(255,255,255,0.06); border: 1px solid var(--border);
+      padding: 1px 6px; border-radius: 5px;
+    }
+  </style>
+</head>
+<body class="mode-pk">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <span>BattleTetris-MLX</span>
+      <span class="sub" id="statusBadge">READY</span>
+    </div>
+
+    <div class="segmented" role="tablist">
+      <button id="btnModeSolo" onclick="setMode('solo')">单人模式 Solo</button>
+      <button id="btnModePk" class="active" onclick="setMode('pk')">双模型 PK</button>
+    </div>
+
+    <div class="controls">
+      <div class="pill-input">
+        <span>Seed</span>
+        <input id="seedInput" type="number" value="20265001" />
+        <button class="btn" style="padding:3px 7px;font-size:11px" onclick="randomizeSeed()" title="随机种子">🎲</button>
+      </div>
+      <div class="pill-input">
+        <span>速度</span>
+        <input id="speedSlider" type="range" min="1" max="10" value="6" oninput="updateSpeedLabel()" />
+        <span id="speedLabel" class="mono" style="width:36px;text-align:right">12/s</span>
+      </div>
+      <button id="btnPlay" class="btn primary" onclick="togglePlay()">▶ 开始</button>
+      <button class="btn" onclick="stepOnce()">⏭ 单步</button>
+      <button class="btn" onclick="startNewGame(true)">↺ 重开</button>
+    </div>
+  </header>
+
+  <main class="arena-wrap">
+    <section class="pk-header">
+      <div class="adv-bar-wrap">
+        <div class="adv-labels">
+          <span id="advP1Name">P1</span>
+          <span>Live Attack &amp; Q Advantage</span>
+          <span id="advP2Name">P2</span>
+        </div>
+        <div class="adv-track"><div id="advFill" class="adv-fill"></div></div>
+      </div>
+      <div class="series-score">
+        <span class="s-p1" id="seriesP1">0</span>
+        <span class="s-sep">VS</span>
+        <span class="s-p2" id="seriesP2">0</span>
+      </div>
+      <div style="text-align:right;font-size:12px;color:var(--muted)" class="mono">
+        STEP <span id="stepCounter" style="color:var(--text);font-weight:700">0</span>
+        &nbsp;·&nbsp; DRAWS <span id="seriesDraw">0</span>
+      </div>
+    </section>
+
+    <section class="stage">
+      <!-- Player 1 -->
+      <article class="player-card p1" id="cardP1">
+        <div class="card-head">
+          <span class="tag">P1</span>
+          <select id="selectP1" class="model-select" onchange="startNewGame(false)"></select>
+          <span id="archP1" class="arch-badge">—</span>
+        </div>
+        <div class="board-row">
+          <div class="side-col">
+            <div class="mini-box">
+              <span class="mini-label">Hold</span>
+              <canvas id="holdP1" width="60" height="44"></canvas>
+            </div>
+            <div class="mini-box" style="flex:1;justify-content:center">
+              <span class="mini-label">Q-Val</span>
+              <span id="qP1" class="mono" style="font-size:13px;font-weight:700;color:var(--p1)">0.0</span>
+              <span class="mini-label" style="margin-top:8px">Latency</span>
+              <span id="latP1" class="mono" style="font-size:12px;color:var(--muted)">0ms</span>
+            </div>
+          </div>
+
+          <div class="garbage-wrap" title="待接收垃圾行">
+            <div id="garbP1" class="garbage-fill"></div>
+          </div>
+
+          <div class="board-shell">
+            <canvas id="boardP1" class="board-canvas"></canvas>
+            <div id="calloutP1" class="callout"></div>
+            <div id="koP1" class="ko-overlay"><span>WIN</span><span class="sub"></span></div>
+          </div>
+
+          <div class="side-col">
+            <div class="mini-box" style="flex:1">
+              <span class="mini-label">Next</span>
+              <canvas id="nextP1" width="60" height="250"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="metrics">
+          <div class="metric"><span class="k">Attack</span><span id="atkP1" class="v atk">0</span></div>
+          <div class="metric"><span class="k">Lines</span><span id="linesP1" class="v">0</span></div>
+          <div class="metric"><span class="k">Pieces</span><span id="pcsP1" class="v">0</span></div>
+          <div class="metric"><span class="k">Garbage</span><span id="pendP1" class="v">0</span></div>
+        </div>
+      </article>
+
+      <!-- Player 2 -->
+      <article class="player-card p2" id="cardP2">
+        <div class="card-head">
+          <span class="tag">P2</span>
+          <select id="selectP2" class="model-select" onchange="startNewGame(false)"></select>
+          <span id="archP2" class="arch-badge">—</span>
+        </div>
+        <div class="board-row">
+          <div class="side-col">
+            <div class="mini-box">
+              <span class="mini-label">Hold</span>
+              <canvas id="holdP2" width="60" height="44"></canvas>
+            </div>
+            <div class="mini-box" style="flex:1;justify-content:center">
+              <span class="mini-label">Q-Val</span>
+              <span id="qP2" class="mono" style="font-size:13px;font-weight:700;color:var(--p2)">0.0</span>
+              <span class="mini-label" style="margin-top:8px">Latency</span>
+              <span id="latP2" class="mono" style="font-size:12px;color:var(--muted)">0ms</span>
+            </div>
+          </div>
+
+          <div class="garbage-wrap" title="待接收垃圾行">
+            <div id="garbP2" class="garbage-fill"></div>
+          </div>
+
+          <div class="board-shell">
+            <canvas id="boardP2" class="board-canvas"></canvas>
+            <div id="calloutP2" class="callout"></div>
+            <div id="koP2" class="ko-overlay"><span>WIN</span><span class="sub"></span></div>
+          </div>
+
+          <div class="side-col">
+            <div class="mini-box" style="flex:1">
+              <span class="mini-label">Next</span>
+              <canvas id="nextP2" width="60" height="250"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="metrics">
+          <div class="metric"><span class="k">Attack</span><span id="atkP2" class="v atk">0</span></div>
+          <div class="metric"><span class="k">Lines</span><span id="linesP2" class="v">0</span></div>
+          <div class="metric"><span class="k">Pieces</span><span id="pcsP2" class="v">0</span></div>
+          <div class="metric"><span class="k">Garbage</span><span id="pendP2" class="v">0</span></div>
+        </div>
+      </article>
+    </section>
+
+    <footer class="footer-hint">
+      <span><span class="kbd">Space</span> 播放 / 暂停</span>
+      <span><span class="kbd">→</span> 单步推演</span>
+      <span><span class="kbd">R</span> 重开本局</span>
+    </footer>
+  </main>
+
+  <script>
+    const PALETTE = {
+      1: ['#22d3ee', '#0891b2', '#67e8f9'], // I
+      2: ['#facc15', '#ca8a04', '#fef08a'], // O
+      3: ['#a855f7', '#7e22ce', '#d8b4fe'], // T
+      4: ['#4ade80', '#16a34a', '#86efac'], // S
+      5: ['#f43f5e', '#be123c', '#fda4af'], // Z
+      6: ['#3b82f6', '#1d4ed8', '#93c5fd'], // J
+      7: ['#fb923c', '#c2410c', '#fdba74'], // L
+      8: ['#64748b', '#334155', '#94a3b8'], // Garbage
+    };
+
+    const SHAPES = {
+      I: [[0,1],[1,1],[2,1],[3,1]],
+      O: [[1,0],[2,0],[1,1],[2,1]],
+      T: [[1,0],[0,1],[1,1],[2,1]],
+      S: [[1,0],[2,0],[0,1],[1,1]],
+      Z: [[0,0],[1,0],[1,1],[2,1]],
+      J: [[0,0],[0,1],[1,1],[2,1]],
+      L: [[2,0],[0,1],[1,1],[2,1]],
+    };
+    const PIECE_ID = { I:1, O:2, T:3, S:4, Z:5, J:6, L:7 };
+    const SPEEDS = [1, 2, 4, 6, 8, 12, 18, 28, 45, 999]; // steps/sec
+
+    let mode = 'pk';
+    let playing = false;
+    let inFlight = false;
+    let timer = null;
+    let lastState = null;
+
+    function setupCanvas(id, w, h) {
+      const c = document.getElementById(id);
+      const dpr = window.devicePixelRatio || 1;
+      c.width = w * dpr;
+      c.height = h * dpr;
+      const ctx = c.getContext('2d');
+      ctx.scale(dpr, dpr);
+      return ctx;
+    }
+
+    const ctxBoardP1 = setupCanvas('boardP1', 260, 520);
+    const ctxBoardP2 = setupCanvas('boardP2', 260, 520);
+    const ctxHoldP1  = setupCanvas('holdP1', 60, 44);
+    const ctxHoldP2  = setupCanvas('holdP2', 60, 44);
+    const ctxNextP1  = setupCanvas('nextP1', 60, 250);
+    const ctxNextP2  = setupCanvas('nextP2', 60, 250);
+
+    function drawCell(ctx, x, y, size, val) {
+      const [base, dark, hi] = PALETTE[val] || PALETTE[1];
+      const pad = 1.2;
+      const bx = x + pad, by = y + pad, bs = size - pad * 2;
+      ctx.fillStyle = base;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bs, bs, 4);
+      ctx.fill();
+
+      // Top-left specular bevel
+      ctx.fillStyle = hi;
+      ctx.globalAlpha = 0.35;
+      ctx.fillRect(bx + 2, by + 2, bs - 4, 3);
+      ctx.globalAlpha = 1;
+
+      // Bottom inner shade
+      ctx.fillStyle = dark;
+      ctx.globalAlpha = 0.5;
+      ctx.fillRect(bx + 2, by + bs - 4, bs - 4, 2.5);
+      ctx.globalAlpha = 1;
+    }
+
+    function drawBoard(ctx, grid) {
+      const W = 260, H = 520, S = 26;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#06080e';
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle gridlines
+      ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+      ctx.lineWidth = 1;
+      for (let x = 1; x < 10; x++) {
+        ctx.beginPath(); ctx.moveTo(x * S + 0.5, 0); ctx.lineTo(x * S + 0.5, H); ctx.stroke();
+      }
+      for (let y = 1; y < 20; y++) {
+        ctx.beginPath(); ctx.moveTo(0, y * S + 0.5); ctx.lineTo(W, y * S + 0.5); ctx.stroke();
+      }
+
+      if (!grid) return;
+      for (let r = 0; r < 20; r++) {
+        for (let c = 0; c < 10; c++) {
+          const v = grid[r]?.[c] || 0;
+          if (v > 0) drawCell(ctx, c * S, r * S, S, v);
+        }
+      }
+    }
+
+    function drawPiece(ctx, piece, ox, oy, cellSize) {
+      if (!piece || !SHAPES[piece]) return;
+      const coords = SHAPES[piece];
+      const xs = coords.map(p => p[0]), ys = coords.map(p => p[1]);
+      const bw = (Math.max(...xs) - Math.min(...xs) + 1) * cellSize;
+      const bh = (Math.max(...ys) - Math.min(...ys) + 1) * cellSize;
+      const minX = Math.min(...xs), minY = Math.min(...ys);
+      const startX = ox - bw / 2, startY = oy - bh / 2;
+      const pid = PIECE_ID[piece] || 1;
+      for (const [cx, cy] of coords) {
+        drawCell(ctx, startX + (cx - minX) * cellSize, startY + (cy - minY) * cellSize, cellSize, pid);
+      }
+    }
+
+    function drawHold(ctx, piece) {
+      ctx.clearRect(0, 0, 60, 44);
+      if (piece) drawPiece(ctx, piece, 30, 22, 12);
+    }
+
+    function drawNext(ctx, list) {
+      ctx.clearRect(0, 0, 60, 250);
+      if (!list) return;
+      list.slice(0, 5).forEach((p, idx) => {
+        drawPiece(ctx, p, 30, 26 + idx * 48, 12);
+      });
+    }
+
+    function triggerCallout(id, text) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 700);
+    }
+
+    function renderPlayer(tag, p, isWinner, isLoser) {
+      if (!p) return;
+      const isP1 = tag === 'P1';
+      drawBoard(isP1 ? ctxBoardP1 : ctxBoardP2, p.board);
+      drawHold(isP1 ? ctxHoldP1 : ctxHoldP2, p.hold);
+      drawNext(isP1 ? ctxNextP1 : ctxNextP2, p.next);
+
+      document.getElementById(`arch${tag}`).textContent = `${p.arch} · ${p.search}`;
+      document.getElementById(`atk${tag}`).textContent = p.attack ?? 0;
+      document.getElementById(`lines${tag}`).textContent = p.lines ?? 0;
+      document.getElementById(`pcs${tag}`).textContent = p.pieces ?? 0;
+      document.getElementById(`pend${tag}`).textContent = p.pending_garbage ?? 0;
+      document.getElementById(`q${tag}`).textContent = (p.q_value ?? 0).toFixed(1);
+      document.getElementById(`lat${tag}`).textContent = `${(p.latency_ms ?? 0).toFixed(1)}ms`;
+
+      const gPct = Math.min(100, ((p.pending_garbage ?? 0) / 16) * 100);
+      document.getElementById(`garb${tag}`).style.height = `${gPct}%`;
+
+      if (p.last_attack >= 2) {
+        triggerCallout(`callout${tag}`, p.last_clear >= 4 ? `TETRIS +${p.last_attack}` : `+${p.last_attack} ATK`);
+      }
+
+      const card = document.getElementById(`card${tag}`);
+      const ko = document.getElementById(`ko${tag}`);
+      card.classList.toggle('winner', isWinner);
+      ko.className = 'ko-overlay';
+      if (isWinner) {
+        ko.classList.add('show', 'win');
+        ko.querySelector('span').textContent = mode === 'solo' ? 'FINISHED' : 'VICTORY';
+        ko.querySelector('.sub').textContent = `${p.attack} ATK · ${p.lines} LINES`;
+      } else if (isLoser) {
+        ko.classList.add('show', 'lose');
+        ko.querySelector('span').textContent = 'TOP OUT';
+        ko.querySelector('.sub').textContent = `${p.pieces} PIECES`;
+      }
+    }
+
+    function renderState(s) {
+      lastState = s;
+      document.getElementById('stepCounter').textContent = s.step ?? 0;
+      if (s.series) {
+        document.getElementById('seriesP1').textContent = s.series.p1 ?? 0;
+        document.getElementById('seriesP2').textContent = s.series.p2 ?? 0;
+        document.getElementById('seriesDraw').textContent = s.series.draw ?? 0;
+      }
+      document.getElementById('advP1Name').textContent = s.p1?.name || 'P1';
+      document.getElementById('advP2Name').textContent = s.p2?.name || 'P2';
+
+      if (s.p1 && s.p2) {
+        const diff = (s.p1.attack - s.p2.attack) * 2.5 + ((s.p1.q_value || 0) - (s.p2.q_value || 0)) * 0.4;
+        const pct = Math.max(8, Math.min(92, 50 + Math.tanh(diff / 18) * 42));
+        document.getElementById('advFill').style.width = `${pct}%`;
+      }
+
+      const p1Win = s.done && (s.winner === 'p1' || (mode === 'solo' && s.done));
+      const p2Win = s.done && s.winner === 'p2';
+      renderPlayer('P1', s.p1, p1Win, s.done && s.winner === 'p2');
+      if (mode === 'pk') renderPlayer('P2', s.p2, p2Win, s.done && s.winner === 'p1');
+
+      const badge = document.getElementById('statusBadge');
+      badge.textContent = s.done ? (s.winner === 'draw' ? 'DRAW' : 'MATCH OVER') : (playing ? 'LIVE' : 'PAUSED');
+      if (s.done && playing) togglePlay(false);
+    }
+
+    function updateSpeedLabel() {
+      const idx = parseInt(document.getElementById('speedSlider').value, 10) - 1;
+      const sps = SPEEDS[idx];
+      document.getElementById('speedLabel').textContent = sps >= 999 ? 'MAX' : `${sps}/s`;
+    }
+
+    function setMode(newMode) {
+      mode = newMode;
+      document.body.className = `mode-${mode}`;
+      document.getElementById('btnModeSolo').classList.toggle('active', mode === 'solo');
+      document.getElementById('btnModePk').classList.toggle('active', mode === 'pk');
+      togglePlay(false);
+      startNewGame(false);
+    }
+
+    function randomizeSeed() {
+      document.getElementById('seedInput').value = Math.floor(10000000 + Math.random() * 89999999);
+      startNewGame(false);
+    }
+
+    async function loadModels() {
+      const res = await fetch('/api/models');
+      const data = await res.json();
+      const s1 = document.getElementById('selectP1');
+      const s2 = document.getElementById('selectP2');
+      s1.innerHTML = ''; s2.innerHTML = '';
+      data.models.forEach(m => {
+        const opt1 = new Option(m.name, m.id);
+        const opt2 = new Option(m.name, m.id);
+        s1.add(opt1); s2.add(opt2);
+      });
+      if (data.models.length > 1) s2.selectedIndex = 1;
+    }
+
+    async function startNewGame(autoPlay) {
+      togglePlay(false);
+      const payload = {
+        mode,
+        p1: document.getElementById('selectP1').value,
+        p2: document.getElementById('selectP2').value,
+        seed: parseInt(document.getElementById('seedInput').value, 10) || 20265001,
+      };
+      const res = await fetch('/api/start', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      renderState(await res.json());
+      if (autoPlay) togglePlay(true);
+    }
+
+    async function stepOnce() {
+      if (inFlight || (lastState && lastState.done)) return;
+      inFlight = true;
+      try {
+        const res = await fetch('/api/step', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ steps: 1 }),
+        });
+        renderState(await res.json());
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    function scheduleLoop() {
+      if (!playing) return;
+      const idx = parseInt(document.getElementById('speedSlider').value, 10) - 1;
+      const sps = SPEEDS[idx];
+      const delay = sps >= 999 ? 4 : Math.round(1000 / sps);
+      timer = setTimeout(async () => {
+        await stepOnce();
+        if (playing) scheduleLoop();
+      }, delay);
+    }
+
+    function togglePlay(force) {
+      playing = typeof force === 'boolean' ? force : !playing;
+      const btn = document.getElementById('btnPlay');
+      btn.textContent = playing ? '⏸ 暂停' : '▶ 开始';
+      btn.classList.toggle('playing', playing);
+      btn.classList.toggle('primary', !playing);
+      clearTimeout(timer);
+      if (playing) {
+        if (lastState?.done) { startNewGame(true); return; }
+        scheduleLoop();
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+      if (e.code === 'ArrowRight') { e.preventDefault(); stepOnce(); }
+      if (e.key === 'r' || e.key === 'R') { startNewGame(false); }
+    });
+
+    (async () => {
+      updateSpeedLabel();
+      await loadModels();
+      await startNewGame(false);
+    })();
+  </script>
+</body>
+</html>
